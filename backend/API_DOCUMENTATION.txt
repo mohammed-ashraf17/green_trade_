@@ -1,0 +1,268 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║              GREEN TRADE — COMPLETE API DOCUMENTATION                       ║
+║              Base URL: http://localhost:3000                                 ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+AUTH HEADER FORMAT
+──────────────────
+  Header name : auth
+  Format      : <Prefix> <token>
+  Prefixes    : "User"  → farmer / trader
+                "Admin" → admin
+
+RESPONSE FORMAT (all endpoints)
+────────────────────────────────
+  Success : { "message": "...", "date": { ... } }
+  Error   : { "message": "...", "errors": [...] }
+
+STATUS CODES
+  200 OK · 201 Created · 400 Bad Request · 401 Unauthorized
+  403 Forbidden · 404 Not Found · 409 Conflict · 500 Server Error
+
+══════════════════════════════════════════════════════════════════════════════
+  1.  AUTH  /users
+══════════════════════════════════════════════════════════════════════════════
+
+POST   /users/signUp
+  Auth  : none
+  Type  : multipart/form-data
+  Body  : avatar(file), userName, email, password, cPassword,
+          phone, role(farmer|trader), street, city, governorate, landMark
+  Resp  : 201 { user: { _id, email, userName } }
+
+PATCH  /users/Confirme-Email
+  Auth  : none
+  Body  : { email, otp }
+  Resp  : 200 { user }
+
+POST   /users/resend-Otp
+  Auth  : none
+  Body  : { email, subject }   subject = "confirm-email" | "reset-password"
+  Resp  : 200 { message }
+
+POST   /users/signIn
+  Auth  : none
+  Body  : { email, password }
+  Resp  : 200 { user, access_token, refresh_token, prefix }
+
+GET    /users/refresh-token
+  Auth  : User/Admin <refreshToken>
+  Resp  : 200 { access_token, prefix }
+
+POST   /users/logout
+  Auth  : User <token>
+  Resp  : 200 { message }
+
+POST   /users/signUp/gmail
+  Auth  : none
+  Body  : { idToken }
+  Resp  : 200 { user, access_token, refresh_token }
+
+PATCH  /users/forget-password
+  Auth  : none
+  Body  : { email }
+  Resp  : 200 { message }
+
+PATCH  /users/reset-password
+  Auth  : none
+  Body  : { email, otp, newPassword, cPassword }
+  Resp  : 200 { message }
+
+══════════════════════════════════════════════════════════════════════════════
+  2.  PROFILE  /users  (auth required)
+══════════════════════════════════════════════════════════════════════════════
+
+GET    /users/Profile
+  Auth  : User <token>
+  Resp  : 200 { user }
+
+PATCH  /users/update-Profile
+  Auth  : User <token>
+  Type  : multipart/form-data
+  Body  : profilePicture(file?), coverPicture(files?),
+          userName?, phone?, city?, street?, governorate?, landMark?
+  Resp  : 200 { user }
+
+PATCH  /users/update-Password
+  Auth  : User <token>
+  Body  : { oldPassword, newPassword, cPassword }
+  Resp  : 200 { message }
+
+GET    /users/share-Profile/:userId
+  Auth  : none
+  Resp  : 200 { user }
+
+══════════════════════════════════════════════════════════════════════════════
+  3.  ADMIN  /admin  (Admin <token> + role=admin required for ALL)
+══════════════════════════════════════════════════════════════════════════════
+
+GET    /admin/dashboard
+  Resp  : 200 { totalUsers, activeFarmers, activeTraders,
+                totalOrders, totalRevenue, pendingVerifications }
+
+GET    /admin/users
+  Query : page=1, limit=10, search?, role?, status?
+  Resp  : 200 { users:[], total, pages }
+
+GET    /admin/users/:userId
+  Resp  : 200 { user }
+
+PATCH  /admin/users/:userId/status
+  Body  : { status: "active" | "suspended" }
+  Resp  : 200 { user }
+
+DELETE /admin/users/:userId
+  Resp  : 200 { message }
+
+GET    /admin/orders
+  Query : page=1, limit=10, status?
+  Resp  : 200 { orders:[], total, pages }
+
+GET    /admin/payments
+  Query : page=1, limit=10, status?
+  Resp  : 200 { payments:[], stats:{revenue,pending,failed,refunds}, total, pages }
+
+GET    /admin/analytics/revenue
+  Resp  : 200 { breakdown:[{_id, total, count}], growth:[{_id,count}] }
+
+══════════════════════════════════════════════════════════════════════════════
+  4.  FARMER CROPS  /farmer/crops  (User <token> + role=farmer)
+══════════════════════════════════════════════════════════════════════════════
+
+POST   /farmer/crops
+  Type  : multipart/form-data
+  Body  : images(files?), name, quantity, pricePerUnit, unit?,
+          governorate?, description?, category?
+  Resp  : 201 { crop }
+
+GET    /farmer/crops
+  Query : page=1, limit=10, status?
+  Resp  : 200 { crops:[], total, pages }
+
+PATCH  /farmer/crops/:id
+  Body  : { name?, quantity?, pricePerUnit?, unit?, status?, governorate?, description? }
+  Resp  : 200 { crop }
+
+DELETE /farmer/crops/:id
+  Resp  : 200 { message }
+
+══════════════════════════════════════════════════════════════════════════════
+  5.  BROWSE CROPS  /crops  (public)
+══════════════════════════════════════════════════════════════════════════════
+
+GET    /crops
+  Query : page=1, limit=12, search?, category?, governorate?,
+          minPrice?, maxPrice?
+  Resp  : 200 { crops:[], total, pages }
+
+GET    /crops/categories
+  Resp  : 200 { categories:[] }
+
+GET    /crops/:id
+  Resp  : 200 { crop, farmer }
+
+══════════════════════════════════════════════════════════════════════════════
+  6.  ORDERS  /orders  (User <token>)
+══════════════════════════════════════════════════════════════════════════════
+
+POST   /orders
+  Body  : { farmerCropId, quantity, notes? }
+  Note  : Only traders can create orders
+  Resp  : 201 { order }
+
+GET    /orders
+  Query : page=1, limit=10, status?
+  Note  : Returns buyer's orders for traders, seller's for farmers
+  Resp  : 200 { orders:[], total, pages }
+
+GET    /orders/:id
+  Resp  : 200 { order }
+
+PATCH  /orders/:id/accept
+  Note  : Farmer only. Order must be pending
+  Resp  : 200 { order }
+
+PATCH  /orders/:id/reject
+  Note  : Farmer only. Order must be pending
+  Resp  : 200 { order }
+
+PATCH  /orders/:id/complete
+  Note  : Buyer or seller. Order must be accepted
+  Resp  : 200 { order }
+
+══════════════════════════════════════════════════════════════════════════════
+  7.  CHAT  /chats  (User <token>)
+══════════════════════════════════════════════════════════════════════════════
+
+POST   /chats
+  Body  : { receiverId }
+  Resp  : 200 { chat }  (creates or returns existing chat)
+
+GET    /chats
+  Resp  : 200 { chats:[] }
+
+══════════════════════════════════════════════════════════════════════════════
+  8.  MESSAGES  /messages  (User <token>)
+══════════════════════════════════════════════════════════════════════════════
+
+POST   /messages
+  Body  : { chatId, content }
+  Resp  : 201 { message }
+
+GET    /messages/:chatId
+  Query : page=1, limit=30
+  Note  : Also marks messages as read
+  Resp  : 200 { messages:[], total, pages }
+
+══════════════════════════════════════════════════════════════════════════════
+  9.  PAYMENTS  /payments  (User <token>)
+══════════════════════════════════════════════════════════════════════════════
+
+POST   /payments
+  Body  : { orderId, method? }   method = "visa"|"cash"|"bank_transfer"
+  Resp  : 201 { payment }
+
+GET    /payments
+  Query : page=1, limit=10
+  Resp  : 200 { payments:[], total }
+
+══════════════════════════════════════════════════════════════════════════════
+  MODELS SUMMARY
+══════════════════════════════════════════════════════════════════════════════
+
+User        : userName, email, password(hashed), phone, role, isConfirmed,
+              isVerified, status, profilePicture, coverPicture, address,
+              provider, otp, otpExpiry
+
+FarmerCrop  : farmer(ref), name, category(ref), description, quantity,
+              pricePerUnit, unit, images[], status, governorate,
+              harvestDate, totalOrders
+
+Order       : buyer(ref), seller(ref), farmerCrop(ref), quantity,
+              pricePerUnit, totalPrice, status, notes, deliveryAddress
+
+Chat        : participants[](ref), lastMessage(ref), lastMessageAt
+
+Message     : chat(ref), sender(ref), content, isRead
+
+Payment     : order(ref), payer(ref), amount, fee, method, status, transactionId
+
+Category    : name
+
+══════════════════════════════════════════════════════════════════════════════
+  ENVIRONMENT VARIABLES  (config/.env.development)
+══════════════════════════════════════════════════════════════════════════════
+
+PORT=3000
+DB_URL=mongodb://localhost:27017/green_trade
+JWT_SECRET=your_secret_here
+JWT_ACCESS_EXPIRY=1d
+JWT_REFRESH_EXPIRY=7d
+EMAIL_USER=your@gmail.com
+EMAIL_PASS=your_app_password
+CLOUD_NAME=your_cloudinary_name
+CLOUD_API_KEY=your_key
+CLOUD_API_SECRET=your_secret
+REDIS_URL=redis://localhost:6379
+GOOGLE_CLIENT_ID=your_google_id
+FRONTEND_URL=http://localhost:3001
